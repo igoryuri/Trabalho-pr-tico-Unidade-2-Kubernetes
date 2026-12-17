@@ -1,0 +1,88 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "guess-game.backend.name" . }}
+  labels:
+    {{- include "guess-game.labels" . | nindent 4 }}
+    app.kubernetes.io/component: backend
+spec:
+  {{- if not .Values.backend.autoscaling.enabled }}
+  replicas: {{ .Values.backend.replicas }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "guess-game.selector" (dict "ctx" . "component" "backend") | nindent 6 }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        {{- include "guess-game.labels" . | nindent 8 }}
+        app.kubernetes.io/component: backend
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/backend-configmap.yaml") . | sha256sum }}
+        checksum/secret: {{ include (print $.Template.BasePath "/postgres-secret.yaml") . | sha256sum }}
+    spec:
+      # Aguarda o Postgres aceitar conexões antes de subir o Flask
+      # (a aplicação conecta no banco na inicialização).
+      initContainers:
+        - name: wait-for-postgres
+          image: "{{ .Values.postgres.image.repository }}:{{ .Values.postgres.image.tag }}"
+          imagePullPolicy: {{ .Values.postgres.image.pullPolicy }}
+          command:
+            - sh
+            - -c
+            - until pg_isready -h {{ include "guess-game.postgres.name" . }} -p 5432; do echo "aguardando postgres..."; sleep 2; done
+      containers:
+        - name: backend
+          image: "{{ .Values.backend.image.repository }}:{{ .Values.backend.image.tag }}"
+          imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.backend.port }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "guess-game.backend.name" . }}
+            - secretRef:
+                name: {{ include "guess-game.postgres.name" . }}
+          env:
+            # IP do pod, usado pela liveness probe abaixo
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          # A aplicação abre UMA conexão com o Postgres na inicialização e não
+          # reconecta. Se o banco reiniciar, essa conexão morre e o backend passa
+          # a responder 500. Esta probe verifica no pg_stat_activity se a conexão
+          # do pod ainda existe; se não existir, o Kubernetes reinicia o container
+          # (que reconecta), sem alterar o código da aplicação.
+          livenessProbe:
+            exec:
+              command:
+                - python
+                - -c
+                - |
+                  import os, sys, psycopg2
+                  c = psycopg2.connect(host=os.environ["FLASK_DB_HOST"], port=os.environ["FLASK_DB_PORT"],
+                                       dbname=os.environ["FLASK_DB_NAME"], user=os.environ["FLASK_DB_USER"],
+                                       password=os.environ["FLASK_DB_PASSWORD"], connect_timeout=3,
+                                       application_name="liveness-probe")
+                  cur = c.cursor()
+                  cur.execute("SELECT count(*) FROM pg_stat_activity WHERE client_addr = %s AND pid <> pg_backend_pid()",
+                              (os.environ["POD_IP"],))
+                  sys.exit(0 if cur.fetchone()[0] > 0 else 1)
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            timeoutSeconds: 4
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.backend.resources | nindent 12 }}

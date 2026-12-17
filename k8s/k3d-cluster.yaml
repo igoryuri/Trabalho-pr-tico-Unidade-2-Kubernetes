@@ -1,0 +1,14 @@
+# Configuração do cluster k3d usado pelo Guess Game.
+# Criar:   k3d cluster create --config k8s/k3d-cluster.yaml
+# Remover: k3d cluster delete guess-game
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: guess-game
+servers: 1
+agents: 2
+ports:
+  # Porta 8080 do host -> NodePort 30080 (Service do frontend) nos nós do cluster.
+  - port: 8080:30080
+    nodeFilters:
+      - loadbalancer

@@ -1,0 +1,14 @@
+Guess Game instalado no namespace {{ .Release.Namespace }}.
+
+Acompanhe a subida dos pods:
+  kubectl get pods -n {{ .Release.Namespace }} -w
+
+Acesse o jogo em:
+  http://localhost:8080
+(porta 8080 do host -> NodePort {{ .Values.frontend.service.nodePort }}, ver k8s/k3d-cluster.yaml)
+
+Sem o mapeamento de porta do k3d, use:
+  kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "guess-game.frontend.name" . }} 8080:{{ .Values.frontend.service.port }}
+
+Autoscaling do backend:
+  kubectl get hpa -n {{ .Release.Namespace }}

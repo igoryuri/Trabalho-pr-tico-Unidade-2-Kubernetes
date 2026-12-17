@@ -28,7 +28,7 @@ services:
       context: .
       dockerfile: Dockerfile
 
-    image: guess-game-backend:${BACKEND_VERSION:-1.0}
+    image: igoryuri87/guess-game-backend:${BACKEND_VERSION:-1.0}
     container_name: guess-backend-1
     restart: unless-stopped
 
@@ -51,7 +51,7 @@ services:
 
 
   backend2:
-    image: guess-game-backend:${BACKEND_VERSION:-1.0}
+    image: igoryuri87/guess-game-backend:${BACKEND_VERSION:-1.0}
     container_name: guess-backend-2
     restart: unless-stopped
 
@@ -82,7 +82,7 @@ services:
       args:
         REACT_APP_BACKEND_URL: /api
 
-    image: guess-game-frontend:${FRONTEND_VERSION:-1.0}
+    image: igoryuri87/guess-game-frontend:${FRONTEND_VERSION:-1.0}
     container_name: guess-frontend
     restart: unless-stopped
 

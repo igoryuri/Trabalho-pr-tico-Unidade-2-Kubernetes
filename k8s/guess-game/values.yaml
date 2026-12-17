@@ -1,0 +1,67 @@
+# Valores padrão do chart guess-game.
+# Para atualizar um componente basta trocar a tag da imagem e rodar "helm upgrade":
+#   helm upgrade guess-game k8s/guess-game -n guess-game --set backend.image.tag=1.1
+
+postgres:
+  image:
+    repository: postgres
+    tag: "16"
+    pullPolicy: IfNotPresent
+  # Credenciais do banco (armazenadas em um Secret).
+  user: postgres
+  password: secretpass
+  database: postgres
+  persistence:
+    # StorageClass padrão do k3d/k3s (provisionamento dinâmico em disco local do nó).
+    storageClass: local-path
+    size: 1Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+backend:
+  image:
+    repository: igoryuri87/guess-game-backend
+    tag: "1.0"
+    pullPolicy: IfNotPresent
+  port: 5000
+  # Réplicas iniciais (o HPA assume o controle depois da instalação).
+  replicas: 2
+  # Requests são obrigatórios para o HPA calcular o uso percentual de CPU.
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 5
+    targetCPUUtilizationPercentage: 50
+    # Tempo de espera antes de reduzir réplicas (segundos).
+    scaleDownStabilizationSeconds: 60
+
+frontend:
+  image:
+    repository: igoryuri87/guess-game-frontend
+    tag: "1.0"
+    pullPolicy: IfNotPresent
+  replicas: 1
+  service:
+    type: NodePort
+    port: 80
+    # Mapeado para a porta 8080 do host em k8s/k3d-cluster.yaml.
+    nodePort: 30080
+  resources:
+    requests:
+      cpu: 50m
+      memory: 32Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi

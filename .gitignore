@@ -12,3 +12,7 @@ db/*
 bin/
 *.lock
 
+
+# Material da disciplina (não versionar)
+docs/
+Guia_Explicativo_Guess_Game.pdf
