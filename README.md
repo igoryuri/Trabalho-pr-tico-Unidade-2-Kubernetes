@@ -27,6 +27,7 @@ A porta `8080` do host é mapeada pelo k3d para o **NodePort `30080`** do Servic
 - [Decisões de design](#decisões-de-design)
 - [Comandos úteis](#comandos-úteis)
 - [Remoção](#remoção)
+- [Roteiro de testes (TESTES.md)](TESTES.md)
 
 ## Resumo dos requisitos
 
